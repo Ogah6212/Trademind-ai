@@ -1430,5 +1430,136 @@ loadCryptoPrices();
 </script>
 
 <!-- END TRADEMIND AI HISTORICAL BACKTESTER -->
-<!-- END TRADEMIND AI SIGNAL ENGINE --</body>
+<!-- END TRADEMIND AI SIGNAL ENGINE --
+<!-- TRADEMIND AI FOREX AND GOLD MODULE -->
+<section id="forexGoldModule" style="padding:20px;margin:20px 0;background:#111827;color:#fff;border-radius:12px;">
+  <h2>Forex & Gold Market</h2>
+  <p>Market data powered by Twelve Data</p>
+
+  <div style="display:flex;gap:10px;flex-wrap:wrap;margin-bottom:15px;">
+    <select id="tmMarketSymbol" style="padding:10px;">
+      <option value="EUR/USD">EUR/USD</option>
+      <option value="GBP/USD">GBP/USD</option>
+      <option value="USD/JPY">USD/JPY</option>
+      <option value="AUD/USD">AUD/USD</option>
+      <option value="USD/CAD">USD/CAD</option>
+      <option value="XAU/USD">Gold (XAU/USD)</option>
+    </select>
+
+    <select id="tmMarketInterval" style="padding:10px;">
+      <option value="5min">5 Minutes</option>
+      <option value="15min">15 Minutes</option>
+      <option value="30min">30 Minutes</option>
+      <option value="1h" selected>1 Hour</option>
+      <option value="4h">4 Hours</option>
+      <option value="1day">Daily</option>
+    </select>
+
+    <button id="tmMarketLoad" type="button" style="padding:10px 16px;">
+      Load Market
+    </button>
+  </div>
+
+  <div id="tmMarketStatus">Select a market and load data.</div>
+
+  <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:12px;margin-top:15px;">
+    <div>
+      <small>Latest Close</small>
+      <h2 id="tmMarketPrice">--</h2>
+    </div>
+    <div>
+      <small>EMA 20</small>
+      <h2 id="tmMarketEma20">--</h2>
+    </div>
+    <div>
+      <small>EMA 50</small>
+      <h2 id="tmMarketEma50">--</h2>
+    </div>
+    <div>
+      <small>Technical Signal</small>
+      <h2 id="tmMarketSignal">--</h2>
+    </div>
+  </div>
+
+  <div id="tmMarketDetails" style="margin-top:15px;"></div>
+</section>
+
+<script>
+(() => {
+  const API = "https://trademind-market-api.johnogahap1.workers.dev";
+
+  const symbol = document.getElementById("tmMarketSymbol");
+  const interval = document.getElementById("tmMarketInterval");
+  const button = document.getElementById("tmMarketLoad");
+  const status = document.getElementById("tmMarketStatus");
+
+  function ema(values, period) {
+    const k = 2 / (period + 1);
+    let result = values[0];
+
+    for (let i = 1; i < values.length; i++) {
+      result = values[i] * k + result * (1 - k);
+    }
+
+    return result;
+  }
+
+  async function loadMarket() {
+    button.disabled = true;
+    status.textContent = "Loading market data...";
+
+    try {
+      const url = API + "/?symbol=" +
+        encodeURIComponent(symbol.value) +
+        "&interval=" + encodeURIComponent(interval.value);
+
+      const response = await fetch(url);
+      const data = await response.json();
+
+      if (!response.ok || !data.success || !Array.isArray(data.values)) {
+        throw new Error(data.error || "Market data unavailable.");
+      }
+
+      const candles = data.values.slice().reverse();
+      const closes = candles.map(c => Number(c.close));
+
+      if (closes.length < 50 || closes.some(v => !Number.isFinite(v))) {
+        throw new Error("Insufficient valid market data.");
+      }
+
+      const latest = closes[closes.length - 1];
+      const ema20 = ema(closes.slice(-20), 20);
+      const ema50 = ema(closes.slice(-50), 50);
+
+      const signal = ema20 > ema50
+        ? "BUY"
+        : ema20 < ema50
+          ? "SELL"
+          : "HOLD";
+
+      document.getElementById("tmMarketPrice").textContent = latest.toFixed(5);
+      document.getElementById("tmMarketEma20").textContent = ema20.toFixed(5);
+      document.getElementById("tmMarketEma50").textContent = ema50.toFixed(5);
+      document.getElementById("tmMarketSignal").textContent = signal;
+
+      document.getElementById("tmMarketDetails").innerHTML =
+        "<p><b>Market:</b> " + symbol.value + "</p>" +
+        "<p><b>Timeframe:</b> " + interval.value + "</p>" +
+        "<p><b>Latest candle:</b> " +
+        candles[candles.length - 1].datetime + "</p>" +
+        "<p>Signal is based on EMA 20/50 crossover analysis. It is not a guarantee of market direction.</p>";
+
+      status.textContent = "Market data loaded successfully.";
+    } catch (error) {
+      status.textContent = error.message || "Unable to load market data.";
+    } finally {
+      button.disabled = false;
+    }
+  }
+
+  button.addEventListener("click", loadMarket);
+})();
+</script>
+<!-- END TRADEMIND AI FOREX AND GOLD MODULE -->
+</body>
 </html>
